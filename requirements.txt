@@ -2,3 +2,4 @@ streamlit
 scikit-learn==1.6.1
 joblib==1.6.0
 pandas
+deep-translator==1.11.4
