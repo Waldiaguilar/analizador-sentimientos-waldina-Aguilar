@@ -41,12 +41,13 @@ st.success("🌎 Servicio bilingüe: Español e Inglés")
 idioma = st.radio(
     "Selecciona el idioma de tu reseña:",
     ["Español", "Inglés"],
+    index=0,
     horizontal=True
 )
 
 texto = st.text_area(
     "Ingresa tu reseña:",
-    placeholder="Ejemplo: Me encanta este producto, es excelente.",
+    placeholder="Ejemplo: Me encanta este producto.",
     height=150,
     max_chars=4000
 )
@@ -71,10 +72,17 @@ if st.button(
             with st.spinner("Procesando sentimiento..."):
 
                 if idioma == "Español":
+
                     traducido = GoogleTranslator(
                         source="es",
                         target="en"
                     ).translate(texto)
+
+                    if not traducido:
+                        raise ValueError(
+                            "El traductor no devolvió ningún resultado."
+                        )
+
                 else:
                     traducido = texto
 
@@ -88,7 +96,11 @@ if st.button(
                     st.stop()
 
                 sentimiento = modelo.predict([limpio])[0]
-                probabilidades = modelo.predict_proba([limpio])[0]
+
+                probabilidades = modelo.predict_proba(
+                    [limpio]
+                )[0]
+
                 confianza = max(probabilidades) * 100
 
             st.divider()
@@ -96,12 +108,15 @@ if st.button(
 
             if sentimiento == "Positivo":
                 st.success("😊 Sentimiento POSITIVO")
+                color = "#16a34a"
 
             elif sentimiento == "Negativo":
                 st.error("😞 Sentimiento NEGATIVO")
+                color = "#dc2626"
 
             else:
                 st.warning("😐 Sentimiento NEUTRAL")
+                color = "#eab308"
 
             st.metric(
                 "Confianza del modelo",
@@ -118,7 +133,16 @@ if st.button(
             })
 
             st.bar_chart(
-                resultados.set_index("Sentimiento")
+                resultados.set_index("Sentimiento"),
+                color=color
+            )
+
+            st.dataframe(
+                resultados.style.format({
+                    "Probabilidad (%)": "{:.2f}%"
+                }),
+                hide_index=True,
+                use_container_width=True
             )
 
             if idioma == "Español":
@@ -126,17 +150,30 @@ if st.button(
                     st.write(traducido)
 
             st.caption(
-                "La predicción es una estimación y puede contener errores."
+                "La predicción es una estimación del modelo "
+                "y puede contener errores."
             )
 
-        except Exception:
-            st.error(
-                "No fue posible procesar la reseña. "
-                "Intenta nuevamente o utiliza el idioma inglés."
+        except Exception as e:
+            st.error("No fue posible procesar la reseña.")
+
+            st.write("Tipo de error:", type(e).__name__)
+
+            with st.expander(
+                "Detalles técnicos del error",
+                expanded=True
+            ):
+                st.code(str(e))
+
+            st.info(
+                "Si el servicio de traducción no está disponible, "
+                "puedes realizar el análisis en inglés."
             )
 
 with st.sidebar:
+
     st.header("📚 Información del proyecto")
+
     st.write("Universidad Tecnológica de Honduras")
     st.write("**Estudiante:** Waldina Aguilar Vásquez")
     st.write("**Docente:** Ing. Asalia Zavala")
