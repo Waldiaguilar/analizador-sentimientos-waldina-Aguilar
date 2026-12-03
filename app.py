@@ -4,7 +4,7 @@ import joblib
 import pandas as pd
 import re
 from pathlib import Path
-from deep_translator import GoogleTranslator
+from deep_translator import MyMemoryTranslator
 
 st.set_page_config(
     page_title="Analizador de Sentimientos | UTH",
@@ -41,7 +41,6 @@ st.success("🌎 Servicio bilingüe: Español e Inglés")
 idioma = st.radio(
     "Selecciona el idioma de tu reseña:",
     ["Español", "Inglés"],
-    index=0,
     horizontal=True
 )
 
@@ -49,12 +48,12 @@ texto = st.text_area(
     "Ingresa tu reseña:",
     placeholder="Ejemplo: Me encanta este producto.",
     height=150,
-    max_chars=4000
+    max_chars=450
 )
 
 if idioma == "Español":
     st.caption(
-        "La reseña se enviará a un servicio externo de traducción. "
+        "Se utiliza un servicio externo de traducción. "
         "Evita incluir información personal o confidencial."
     )
 
@@ -73,14 +72,23 @@ if st.button(
 
                 if idioma == "Español":
 
-                    traducido = GoogleTranslator(
-                        source="es",
-                        target="en"
+                    if len(texto.encode("utf-8")) > 500:
+                        st.warning("Escribe una reseña más corta.")
+                        st.stop()
+
+                    traducido = MyMemoryTranslator(
+                        source="es-ES",
+                        target="en-GB"
                     ).translate(texto)
 
                     if not traducido:
                         raise ValueError(
-                            "El traductor no devolvió ningún resultado."
+                            "No se obtuvo una traducción válida."
+                        )
+
+                    if "MYMEMORY WARNING" in traducido.upper():
+                        raise ValueError(
+                            "El servicio alcanzó su límite de traducciones."
                         )
 
                 else:
@@ -96,11 +104,7 @@ if st.button(
                     st.stop()
 
                 sentimiento = modelo.predict([limpio])[0]
-
-                probabilidades = modelo.predict_proba(
-                    [limpio]
-                )[0]
-
+                probabilidades = modelo.predict_proba([limpio])[0]
                 confianza = max(probabilidades) * 100
 
             st.divider()
@@ -138,9 +142,7 @@ if st.button(
             )
 
             st.dataframe(
-                resultados.style.format({
-                    "Probabilidad (%)": "{:.2f}%"
-                }),
+                resultados.round(2),
                 hide_index=True,
                 use_container_width=True
             )
@@ -156,24 +158,15 @@ if st.button(
 
         except Exception as e:
             st.error("No fue posible procesar la reseña.")
-
             st.write("Tipo de error:", type(e).__name__)
-
-            with st.expander(
-                "Detalles técnicos del error",
-                expanded=True
-            ):
-                st.code(str(e))
-
             st.info(
-                "Si el servicio de traducción no está disponible, "
+                "Si la traducción no está disponible, "
                 "puedes realizar el análisis en inglés."
             )
 
 with st.sidebar:
 
     st.header("📚 Información del proyecto")
-
     st.write("Universidad Tecnológica de Honduras")
     st.write("**Estudiante:** Waldina Aguilar Vásquez")
     st.write("**Docente:** Ing. Asalia Zavala")
@@ -187,7 +180,7 @@ with st.sidebar:
     st.write("**Entrenamiento:** 80%")
     st.write("**Prueba:** 20%")
     st.write("**Idiomas:** Español e Inglés")
-    st.write("**Traducción:** Google Translator")
+    st.write("**Traducción:** MyMemory Translator")
 
     st.info(
         "El modelo fue entrenado y evaluado con reseñas en inglés. "
